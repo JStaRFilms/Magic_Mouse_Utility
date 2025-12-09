@@ -1,28 +1,27 @@
-# OpenMagic Enhancer (Bootcamp Edition)
+# OpenMagic Enhancer (Minimal Edition)
 
-## Status: Ready for Use
+## Status: Ready
 
-The "Enhancer" utility is now active. It runs in the background and remaps Magic Mouse gestures to "Pro" features using the standard Windows drivers.
+Single-feature build for maximum stability.
 
-## Features (Active)
-1.  **Volume Control**: Horizontal Scroll (Left/Right) controls System Volume.
-2.  **Zoom**: Hold `Right Click` + Scroll Up/Down to Zoom In/Out (`Ctrl +/-`).
-3.  **Middle Click**: Click `Left` + `Right` buttons simultaneously (simulates Middle Click).
+## Feature
+
+| Gesture | Trigger | Action |
+|---------|---------|--------|
+| **Desktop Switch** | Power swipe (50+ accumulated scroll ticks) | `Win+Ctrl+Arrow` |
+
+*All other features removed to avoid conflicts with native Bootcamp scrolling.*
 
 ## Usage
-1.  **Launch**:
-    ```bash
-    python main.py
-    ```
-    *A blue/white icon will appear in the System Tray.*
 
-2.  **Configuration**:
-    *   Right click the Tray Icon to Toggle "Active" or Quit.
+```bash
+python main.py
+```
 
-## Troubleshooting
-*   **Permissions**: If gestures do not trigger (e.g. Volume), ensure the terminal/python has Accessibility/Input Monitoring permissions if requested by Windows (less common on Win than Mac, but possible with Admin tools).
-*   **Conflicts**: If Zooming also scrolls the page, it's because the interceptor does not block the native scroll event to avoid "locking" the mouse if the script crashes. This is a design choice for stability.
+## Tuning (`src/interceptor.py`)
 
-## Files
-- `src/interceptor.py`: Logic engine.
-- `main.py`: Tray application.
+| Parameter | Default | Description |
+|-----------|---------|-------------|
+| `SWIPE_THRESHOLD` | 50 | Accumulation required to trigger |
+| `RESET_TIMEOUT` | 0.2s | Idle time before accumulator resets |
+| `COOLDOWN` | 1.0s | Delay before next switch allowed |

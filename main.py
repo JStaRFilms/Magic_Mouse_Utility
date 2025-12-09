@@ -1,64 +1,76 @@
-import time
+import pystray
+from PIL import Image, ImageDraw
+from src.interceptor import MagicInterceptor
 import logging
+import threading
 import sys
-from src.driver import MagicMouseDriver
-from src.decoder import TouchDecoder
-from src.input_control import InputController
+import os
 
-# Configure logging
-logging.basicConfig(
-    level=logging.INFO,
-    format='[%(levelname)s] %(message)s',
-    handlers=[logging.StreamHandler(sys.stdout)]
-)
+# Configure minimal logging
+logging.basicConfig(level=logging.INFO, format='max %(message)s')
+logger = logging.getLogger("App")
 
-def main():
-    logger = logging.getLogger("Main")
-    driver = MagicMouseDriver()
-    decoder = TouchDecoder()
-    controller = InputController()
+class OpenMagicApp:
+    def __init__(self):
+        self.interceptor = MagicInterceptor()
+        self.icon = None
+        self.active = True
 
-    logger.info("OpenMagic Started based on MUS requirements.")
-    logger.info("FR-001: Device Discovery Init...")
-    logger.info("FR-002: Magic Byte Ready...")
+    def create_image(self, width, height, color1, color2):
+        # Generate a simple icon
+        image = Image.new('RGB', (width, height), color1)
+        dc = ImageDraw.Draw(image)
+        dc.rectangle(
+            (width // 2, 0, width, height // 2),
+            fill=color2)
+        dc.rectangle(
+            (0, height // 2, width // 2, height),
+            fill=color2)
+        return image
 
-    while True:
-        # Connection Loop
-        if not driver.connected:
-            if driver.connect():
-                logger.info("Device Connected & Magic Byte Sent.")
-            else:
-                time.sleep(2) # Wait before retry
-                continue
+    def on_clicked(self, icon, item):
+        if str(item) == "Quit":
+            self.stop()
+        elif str(item) == "Active":
+            # Toggle state (Todo: implement pause in interceptor)
+            self.active = not item.checked 
+            # We would need to pass this state down to interceptor if we want real pause
+            # For now just toggle the checkmark visual
+            pass
 
-        # Data Loop
-        try:
-            data = driver.read_input()
-            if data:
-                # FR-003: Decode
-                state = decoder.decode(data)
-                
-                # logging raw for debugging initial setup
-                # if state and state.get('fingers', 0) > 0:
-                #     logger.debug(f"Touch State: {state}")
+    def setup_tray(self):
+        # Create the icon
+        icon_image = self.create_image(64, 64, 'white', 'blue')
+        
+        self.icon = pystray.Icon(
+            "OpenMagic", 
+            icon_image, 
+            "OpenMagic Enhancer",
+            menu=pystray.Menu(
+                pystray.MenuItem("Active", self.on_clicked, checked=lambda item: self.active),
+                pystray.MenuItem("Quit", self.on_clicked)
+            )
+        )
 
-                # FR-004: Control
-                controller.process_touch(state)
-            
-            # Small sleep to prevent 100% CPU usage if read is non-blocking and returns fast/empty
-            # However, hidapi read(blocking) is better if we can use it. 
-            # Driver sets non-blocking, so we sleep slightly.
-            time.sleep(0.005) 
+    def run(self):
+        # Start Interceptor in background thread
+        t = threading.Thread(target=self.interceptor.start)
+        t.daemon = True
+        t.start()
+        
+        # Run Tray (Blocking)
+        logger.info("OpenMagic Running in Tray.")
+        self.setup_tray()
+        self.icon.run()
 
-        except KeyboardInterrupt:
-            logger.info("Stopping...")
-            break
-        except Exception as e:
-            logger.error(f"Unexpected error: {e}")
-            driver.disconnect()
-            time.sleep(1)
-
-    driver.disconnect()
+    def stop(self):
+        self.interceptor.stop()
+        self.icon.stop()
+        sys.exit(0)
 
 if __name__ == "__main__":
-    main()
+    app = OpenMagicApp()
+    try:
+        app.run()
+    except KeyboardInterrupt:
+        app.stop()

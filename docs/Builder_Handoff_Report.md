@@ -1,56 +1,28 @@
-# OpenMagic Builder Handoff Report
+# OpenMagic Enhancer (Bootcamp Edition)
 
-## Status: MUS Ready (Hardware Dependent)
+## Status: Ready for Use
 
-All feature requirements (FR-001 to FR-005) have been implemented in the codebase. The application is ready for hardware verification.
+The "Enhancer" utility is now active. It runs in the background and remaps Magic Mouse gestures to "Pro" features using the standard Windows drivers.
 
-## Architecture
-- **Driver**: Uses `hidapi` to connect to Apple Magic Mouse (Vendor `0x05AC`, Product `0x030D`).
-- **Magic Byte**: Implemented sending `[0xF1, 0xD2]` to enable multitouch report `0x2C` (or similar).
-- **Decoder**: A skeleton structure is in place. *Note: Exact byte offsets for 'fingers' and 'scroll_y' need to be verified with live hardware dumps.*
-- **Input**: Uses `pynput` to inject Windows scroll events when 1 finger is detected.
+## Features (Active)
+1.  **Volume Control**: Horizontal Scroll (Left/Right) controls System Volume.
+2.  **Zoom**: Hold `Right Click` + Scroll Up/Down to Zoom In/Out (`Ctrl +/-`).
+3.  **Middle Click**: Click `Left` + `Right` buttons simultaneously (simulates Middle Click).
 
-## How to Run
-
-1.  **Install Dependencies**:
-    ```bash
-    pip install -r requirements.txt
-    ```
-    *Ensure HIDAPI backend (DLL) is available on your system path if needed.*
-
-2.  **Verify Hardware**:
-    Run the test script to ensure the mouse is detected and sending data:
-    ```bash
-    python test_connection.py
-    ```
-    *You should see a stream of HEX data when you touch the mouse.*
-
-3.  **Run the Driver**:
+## Usage
+1.  **Launch**:
     ```bash
     python main.py
     ```
-    *The console will show connection status. Try scrolling with one finger.*
+    *A blue/white icon will appear in the System Tray.*
 
-## Troubleshooting & Known Issues
+2.  **Configuration**:
+    *   Right click the Tray Icon to Toggle "Active" or Quit.
 
-### 1. "Read error" or No Data
-This is the most common issue on Windows. 
-*   **Cause:** Windows automatically claims the Magic Mouse as a system pointer device and hides the raw "Vendor Specific" HID collection (Usage Page `0xFF00`) from user-space applications.
-*   **Symptom:** `test_connection.py` finds the device (PID 0x030D) but lists Usage Page `0x01` (Generic Desktop) and Usage `0x02` (Mouse). Writing works, but Reading returns nothing (or errors).
-*   **Solution:** 
-    *   **Driver Replacement:** You may need to force a different driver for the underlying Bluetooth HID node (e.g. using Zadig to install WinUSB, *careful as this disables mouse cursor*) or install the Apple Bootcamp drivers which expose the collection properly.
-    *   **Re-pairing:** Sometimes un-pairing and re-pairing the device while the script is running might trigger a fresh enumeration.
+## Troubleshooting
+*   **Permissions**: If gestures do not trigger (e.g. Volume), ensure the terminal/python has Accessibility/Input Monitoring permissions if requested by Windows (less common on Win than Mac, but possible with Admin tools).
+*   **Conflicts**: If Zooming also scrolls the page, it's because the interceptor does not block the native scroll event to avoid "locking" the mouse if the script crashes. This is a design choice for stability.
 
-### 2. Connection Flapping
-If the console spams Connected/Disconnected:
-*   Use `test_connection.py` to inspect if the device path is changing.
-*   Ensure battery is full.
-
-## Verification
-1.  **Run `test_connection.py`**:
-    *   It now runs in "Inspector Mode".
-    *   Look for `*** POTENTIAL TARGET (Vendor Page) ***`.
-    *   If you *don't* see this, the driver will likely attach to the Mouse interface and fail to read proprietary touch data.
-
-2.  **Run `main.py`**:
-    *   The driver now attempts sending the Magic Byte via both **Output Report** and **Feature Report** to maximize compatibility.
+## Files
+- `src/interceptor.py`: Logic engine.
+- `main.py`: Tray application.

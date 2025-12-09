@@ -1,2 +1,4 @@
-hidapi
 pynput
+pystray
+pyautogui
+Pillow
